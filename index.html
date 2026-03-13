@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HBA | Ambulatório Inteligente 2.0</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;800&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --hba-blue: #004a87;
+            --hba-light-blue: #00a1df;
+            --hba-accent: #00d2ff;
+            --hba-grad: linear-gradient(135deg, #004a87 0%, #00a1df 100%);
+            --bg: #f4f7fa;
+            --white: #ffffff;
+            --shadow: 0 15px 35px rgba(0,0,0,0.08);
+            --transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background: var(--bg); 
+            color: #2d3748; 
+            min-height: 100vh;
+        }
+
+        /* Telas de Autenticação */
+        .auth-screen { 
+            position: fixed; inset: 0; z-index: 2000; 
+            background: url('https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&q=80&w=2000') center/cover; 
+            display: flex; align-items: center; justify-content: center; 
+        }
+        .auth-overlay { position: absolute; inset: 0; background: var(--hba-grad); opacity: 0.85; backdrop-filter: blur(8px); }
+        .auth-card { 
+            position: relative; background: var(--white); padding: 50px; 
+            border-radius: 40px; width: 95%; max-width: 480px; 
+            box-shadow: 0 40px 100px rgba(0,0,0,0.3); text-align: center; 
+        }
+
+        /* Header e Logo */
+        header { 
+            background: var(--white); padding: 15px 8%; display: flex; 
+            justify-content: space-between; align-items: center; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 1000; 
+        }
+        .logo { 
+            font-family: 'Montserrat'; font-weight: 800; color: var(--hba-blue); 
+            display: flex; align-items: center; gap: 12px; font-size: 1.5rem; cursor: pointer; 
+        }
+
+        /* Layout */
+        .container { max-width: 1200px; margin: 40px auto; padding: 0 20px; padding-bottom: 100px; }
+        .section { display: none; }
+        .section.active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Cards e Tiles */
+        .welcome-box { 
+            background: var(--hba-grad); color: white; padding: 50px; border-radius: 40px; 
+            text-align: center; margin-bottom: 40px; box-shadow: 0 20px 40px rgba(0,74,135,0.2);
+        }
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 25px; }
+        .tile { 
+            background: var(--white); padding: 35px 25px; border-radius: 30px; 
+            text-align: center; cursor: pointer; transition: var(--transition); 
+            box-shadow: var(--shadow); border: 2px solid transparent; 
+        }
+        .tile:hover { transform: translateY(-10px); border-color: var(--hba-light-blue); }
+        .tile i { font-size: 2.5rem; margin-bottom: 15px; background: var(--hba-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .tile span { font-weight: 700; color: var(--hba-blue); text-transform: uppercase; font-size: 0.9rem; }
+
+        /* Formulários */
+        .hba-input { 
+            width: 100%; padding: 16px; margin-top: 10px; border: 2px solid #edf2f7; 
+            border-radius: 15px; font-family: inherit; margin-bottom: 15px;
+        }
+        .btn-main { 
+            background: var(--hba-blue); color: white; border: none; padding: 18px 35px; 
+            border-radius: 18px; font-weight: 700; cursor: pointer; transition: var(--transition); 
+            display: inline-flex; align-items: center; gap: 10px; 
+        }
+        .btn-main:hover { transform: scale(1.02); background: var(--hba-light-blue); }
+
+        /* Listagens */
+        .list-item { 
+            background: var(--white); padding: 25px; border-radius: 25px; 
+            margin-bottom: 15px; box-shadow: var(--shadow); border-left: 6px solid var(--hba-blue); 
+        }
+        .doc-card { border-left-color: var(--hba-accent); display: flex; justify-content: space-between; align-items: center; }
+
+.area-label { 
+            font-family: 'Montserrat'; 
+            font-weight: 800; 
+            color: #94a3b8; 
+            font-size: 0.75rem; 
+            margin: 50px 0 25px; 
+            text-transform: uppercase; 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            letter-spacing: 2.5px; 
+        }
+
+        .area-label::after { 
+            content: ''; 
+            flex: 1; 
+            height: 1.5px; 
+            background: #e2e8f0; 
+        }
+
+        .menu-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); 
+            gap: 30px; 
+        }
+
+        .tile { 
+            background: var(--white); 
+            padding: 50px 30px; 
+            border-radius: 30px; 
+            text-align: center; 
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.03); 
+            border: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .tile:hover { 
+            transform: translateY(-8px); 
+            box-shadow: 0 20px 50px rgba(0,74,135,0.08); 
+        }
+
+        .tile i { 
+            font-size: 3.5rem; 
+            margin-bottom: 25px; 
+            color: var(--hba-light-blue); 
+            background: none; 
+            -webkit-text-fill-color: initial; 
+        }
+
+        .tile span { 
+            font-weight: 700; 
+            color: var(--hba-blue); 
+            text-transform: uppercase; 
+            font-size: 0.85rem; 
+            letter-spacing: 0.5px;
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) { .menu-grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen" class="auth-screen">
+    <div class="auth-overlay"></div>
+    <div class="auth-card" id="login-box">
+        <h1 style="color: var(--hba-blue); font-family: 'Montserrat'; font-weight: 800; margin-bottom: 30px;">HBA PORTAL</h1>
+        <input type="email" id="log-email" class="hba-input" placeholder="E-mail">
+        <input type="password" id="log-pass" class="hba-input" placeholder="Senha">
+        <button class="btn-main" style="width: 100%;" onclick="App.login()">ACESSAR SISTEMA</button>
+        <p style="margin-top: 20px;">Não tem conta? <a href="#" onclick="App.toggleAuth('reg')">Cadastre-se</a></p>
+    </div>
+
+    <div class="auth-card" id="reg-box" style="display: none;">
+        <h2 style="color: var(--hba-blue); margin-bottom: 20px;">Nova Conta</h2>
+        <input type="text" id="reg-nome" class="hba-input" placeholder="Nome Completo">
+        <select id="reg-tipo" class="hba-input">
+            <option value="paciente">Paciente</option>
+            <option value="medico">Médico / Gestor</option>
+        </select>
+        <input type="email" id="reg-email" class="hba-input" placeholder="E-mail">
+        <input type="password" id="reg-pass" class="hba-input" placeholder="Senha">
+        <button class="btn-main" style="width: 100%;" onclick="App.register()">CRIAR CONTA</button>
+        <button class="btn-main" style="background:#cbd5e0; width:100%; margin-top:10px;" onclick="App.toggleAuth('login')">VOLTAR</button>
+    </div>
+</div>
+
+<header id="main-header" style="display: none;">
+    <div class="logo" onclick="App.nav('home')"><i class="fas fa-hand-holding-medical"></i><span>HBA CLÍNICAS</span></div>
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <div style="text-align: right;">
+            <p id="user-display" style="font-weight: 800; font-size: 0.9rem; color: var(--hba-blue);"></p>
+            <small id="role-display" style="color: var(--hba-light-blue); font-weight: 700;"></small>
+        </div>
+        <button onclick="location.reload()" style="background: #fff5f5; color: #e53e3e; border: none; padding: 10px; border-radius: 12px; cursor: pointer;"><i class="fas fa-sign-out-alt"></i></button>
+    </div>
+</header>
+
+<div class="container" id="main-app" style="display: none;">
+    
+    <section id="sec-home" class="section active">
+        <div class="welcome-box">
+            <h2 id="welcome-msg" style="font-size: 2.5rem; font-family: 'Montserrat';"></h2>
+            <p>Seja bem-vindo ao gerenciamento inteligente de saúde.</p>
+        </div>
+
+        <div class="area-label">Acesso do Paciente</div>
+        <div class="menu-grid">
+            <div class="tile" onclick="App.nav('agendar')"><i class="fas fa-calendar-alt"></i><span>Agendar</span></div>
+            <div class="tile" onclick="App.nav('documentos')"><i class="fas fa-file-medical"></i><span>Meus Resultados</span></div>
+            <div class="tile" onclick="App.nav('corpo-clinico')"><i class="fas fa-users"></i><span>Médicos</span></div>
+            <div class="tile" onclick="App.nav('feedback')"><i class="fas fa-comment-dots"></i><span>Feedback</span></div>
+        </div>
+
+        <div id="med-controls" style="display: none;">
+            <div class="area-label">Administração e Clínica</div>
+            <div class="menu-grid">
+                <div class="tile" onclick="App.nav('reg-paciente')"><i class="fas fa-user-plus"></i><span>Cadastrar Paciente</span></div>
+                <div class="tile" onclick="App.nav('novo-prontuario')"><i class="fas fa-notes-medical"></i><span>Novo Prontuário</span></div>
+                <div class="tile" onclick="App.nav('historico-pacientes')"><i class="fas fa-folder-open"></i><span>Histórico Geral</span></div>
+                <div class="tile" onclick="App.nav('postar-doc')"><i class="fas fa-file-export"></i><span>Emitir Docs</span></div>
+                <div class="tile" onclick="App.nav('solicitacoes')"><i class="fas fa-clock"></i><span>Agenda Pendente</span></div>
+                <div class="tile" onclick="App.nav('personalizar-corpo')"><i class="fas fa-user-cog"></i><span>Gerir Equipe</span></div>
+                <div class="tile" onclick="App.nav('admin-feedback')"><i class="fas fa-star"></i><span>Ver Feedbacks</span></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="sec-agendar" class="section">
+        <h2 style="color: var(--hba-blue);">Solicitar Novo Atendimento</h2>
+        <div style="background: white; padding: 40px; border-radius: 30px; box-shadow: var(--shadow); margin-top: 20px;">
+            <label>Seu Nome:</label>
+            <input type="text" id="ag-nome" class="hba-input" placeholder="Nome Completo">
+            <label>Especialidade Desejada:</label>
+            <input type="text" id="ag-esp" class="hba-input" placeholder="Ex: Cardiologia">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <input type="date" id="ag-data" class="hba-input">
+                <input type="time" id="ag-hora" class="hba-input">
+            </div>
+            <button class="btn-main" style="width:100%;" onclick="App.saveSol()">ENVIAR SOLICITAÇÃO</button>
+        </div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-documentos" class="section">
+        <h2 style="margin-bottom: 20px;">Central de Documentos e Exames</h2>
+        <div id="public-doc-list"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-feedback" class="section">
+        <h2>Sua Experiência</h2>
+        <div style="background: white; padding: 40px; border-radius: 30px; margin-top: 20px;">
+            <input type="text" id="f-nome" class="hba-input" placeholder="Seu Nome">
+            <textarea id="f-text" class="hba-input" rows="5" placeholder="Como foi seu atendimento?"></textarea>
+            <button class="btn-main" style="width: 100%;" onclick="App.saveFeedback()">ENVIAR FEEDBACK</button>
+        </div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-postar-doc" class="section">
+        <h2>Emissão de Documentos Oficiais</h2>
+        <div style="background: white; padding: 40px; border-radius: 30px; margin-top: 20px;">
+            <select id="doc-pac-select" class="hba-input"></select>
+            <select id="doc-tipo" class="hba-input">
+                <option value="Atestado Médico">Atestado Médico</option>
+                <option value="Encaminhamento">Encaminhamento</option>
+                <option value="Laudo de Exame">Laudo de Exame</option>
+                <option value="Prescrição Medicamentosa">Prescrição Medicamentosa</option>
+            </select>
+            <textarea id="doc-text" class="hba-input" rows="6" placeholder="Conteúdo do documento..."></textarea>
+            <button class="btn-main" style="width: 100%;" onclick="App.saveDoc()">GERAR E PUBLICAR</button>
+        </div>
+        <div class="area-label">Documentos Recentemente Emitidos</div>
+        <div id="med-doc-list"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-solicitacoes" class="section">
+        <h2>Fila de Agendamentos Pendentes</h2>
+        <div id="sol-list" style="margin-top: 20px;"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-corpo-clinico" class="section">
+        <h2>Especialistas HBA</h2>
+        <div id="clinic-list-public" class="menu-grid" style="margin-top: 20px;"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-admin-feedback" class="section">
+        <h2>Feedbacks dos Pacientes</h2>
+        <div id="admin-feed-list" style="margin-top: 20px;"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-novo-prontuario" class="section">
+        <h2>Registro de Prontuário</h2>
+        <div style="background: white; padding: 30px; border-radius: 30px; margin-top: 20px;">
+            <select id="pront-pac-select" class="hba-input"></select>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <input type="text" id="pront-hipotese" class="hba-input" placeholder="Hipótese Diagnóstica">
+                <input type="date" id="pront-data" class="hba-input">
+            </div>
+            <textarea id="pront-sintomas" class="hba-input" rows="4" placeholder="Descrição da Consulta / Sintomas"></textarea>
+            <button class="btn-main" style="width:100%;" onclick="App.saveProntuario()">SALVAR NO HISTÓRICO</button>
+        </div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-reg-paciente" class="section">
+        <h2>Gestão de Pacientes</h2>
+        <div style="background: white; padding: 30px; border-radius: 30px; margin-top: 20px;">
+            <input type="text" id="p-nome" class="hba-input" placeholder="Nome Completo">
+            <input type="date" id="p-nasc" class="hba-input">
+            <button class="btn-main" style="width: 100%;" onclick="App.savePaciente()">CADASTRAR PACIENTE</button>
+        </div>
+        <div id="paciente-list" style="margin-top: 20px;"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-personalizar-corpo" class="section">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2>Gerir Corpo Clínico</h2>
+            <button class="btn-main" onclick="App.newDocModal()">+ NOVO MÉDICO</button>
+        </div>
+        <div id="clinic-edit-list" class="menu-grid" style="margin-top: 20px;"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+    <section id="sec-historico-pacientes" class="section">
+        <h2>Histórico Clínico Universal</h2>
+        <select id="hist-filtro" class="hba-input" onchange="App.filterHistory()" style="margin-top: 20px;"></select>
+        <div id="historico-container"></div>
+        <button class="btn-main" style="margin-top:20px; background:#a0aec0;" onclick="App.nav('home')">VOLTAR</button>
+    </section>
+
+</div>
+
+<script>
+// Configuração Firebase (Sua configuração original mantida)
+const firebaseConfig = {
+    apiKey: "AIzaSyB4phyvo4HqeIJaiB27jOXuUpOhf5ahmoM",
+    authDomain: "cdc-hba-24da8.firebaseapp.com",
+    projectId: "cdc-hba-24da8",
+    storageBucket: "cdc-hba-24da8.firebasestorage.app",
+    messagingSenderId: "741684138185",
+    appId: "1:741684138185:web:bad3b15c7eae1695b37d18"
+};
+
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+
+const App = {
+    user: null,
+
+    nav(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById(`sec-${id}`);
+        if(target) target.classList.add('active');
+        
+        // Gatilhos de Sincronização
+        if(id === 'novo-prontuario' || id === 'postar-doc') this.syncPacientesSelect();
+        if(id === 'historico-pacientes') { this.syncPacientesSelect('hist-filtro'); this.filterHistory(); }
+        if(id === 'documentos') this.syncDocsPublico();
+        if(id === 'postar-doc') this.syncDocsAdmin();
+        if(id === 'solicitacoes') this.syncSolsAdmin();
+        if(id === 'corpo-clinico') this.syncEquipePublico();
+        if(id === 'personalizar-corpo') this.syncEquipeAdmin();
+        if(id === 'admin-feedback') this.syncFeedbacksAdmin();
+        if(id === 'reg-paciente') this.syncPacientes();
+
+        window.scrollTo(0, 0);
+    },
+
+    toggleAuth(mode) {
+        document.getElementById('login-box').style.display = mode === 'login' ? 'block' : 'none';
+        document.getElementById('reg-box').style.display = mode === 'reg' ? 'block' : 'none';
+    },
+
+    register() {
+        const n = document.getElementById('reg-nome').value;
+        const e = document.getElementById('reg-email').value;
+        const t = document.getElementById('reg-tipo').value;
+        const p = btoa(document.getElementById('reg-pass').value);
+        if(!n || !e) return Swal.fire('Erro','Preencha tudo.','error');
+        database.ref('users/'+btoa(e)).set({nome:n, email:e, tipo:t, pass:p}).then(() => {
+            Swal.fire('HBA','Sucesso!','success'); this.toggleAuth('login');
+        });
+    },
+
+    login() {
+        const e = document.getElementById('log-email').value;
+        const p = btoa(document.getElementById('log-pass').value);
+        database.ref('users/'+btoa(e)).once('value').then(s => {
+            const u = s.val();
+            if(u && u.pass === p) { this.user = u; this.renderApp(); }
+            else Swal.fire('Erro','Acesso Negado','error');
+        });
+    },
+
+    renderApp() {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('main-header').style.display = 'flex';
+        document.getElementById('main-app').style.display = 'block';
+        document.getElementById('user-display').innerText = this.user.nome.toUpperCase();
+        document.getElementById('role-display').innerText = this.user.tipo === 'medico' ? 'STAFF / DIRETORIA' : 'PACIENTE';
+        document.getElementById('welcome-msg').innerText = `Olá, ${this.user.nome.split(' ')[0]}`;
+        if(this.user.tipo === 'medico') document.getElementById('med-controls').style.display = 'block';
+        this.nav('home');
+    },
+
+    // --- AGENDAMENTOS ---
+    saveSol() {
+        const id = Date.now();
+        const sol = {
+            id, nome: document.getElementById('ag-nome').value,
+            esp: document.getElementById('ag-esp').value,
+            data: document.getElementById('ag-data').value,
+            hora: document.getElementById('ag-hora').value,
+            status: 'Pendente'
+        };
+        database.ref('sols/'+id).set(sol).then(() => {
+            Swal.fire('Sucesso','Agendamento enviado para análise!','success');
+            this.nav('home');
+        });
+    },
+
+    syncSolsAdmin() {
+        database.ref('sols').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            document.getElementById('sol-list').innerHTML = data.map(x => `
+                <div class="list-item">
+                    <b>${x.nome}</b> - ${x.esp}<br>
+                    <small>${x.data} às ${x.hora}</small>
+                    <div style="margin-top:10px">
+                        <button class="btn-main" style="padding:5px 15px; font-size:0.7rem; background:#2ecc71" onclick="App.deleteItem('sols','${x.id}')">CONFIRMAR</button>
+                        <button class="btn-main" style="padding:5px 15px; font-size:0.7rem; background:#e74c3c" onclick="App.deleteItem('sols','${x.id}')">RECUZAR</button>
+                    </div>
+                </div>
+            `).join('');
+        });
+    },
+
+    // --- DOCUMENTOS E PDF ---
+    saveDoc() {
+        const id = Date.now();
+        const doc = {
+            id, pac: document.getElementById('doc-pac-select').value,
+            tipo: document.getElementById('doc-tipo').value,
+            text: document.getElementById('doc-text').value,
+            medico: this.user.nome,
+            data: new Date().toLocaleDateString('pt-BR')
+        };
+        database.ref('docs/'+id).set(doc).then(() => {
+            Swal.fire('HBA','Documento publicado com sucesso!','success');
+            document.getElementById('doc-text').value = '';
+        });
+    },
+
+    syncDocsPublico() {
+        database.ref('docs').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            // Filtra docs apenas para o paciente logado (baseado no nome aproximado ou mostra todos para demonstração)
+document.getElementById('public-doc-list').innerHTML = data.map(d => `
+    <div class="list-item doc-card" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <div style="font-family: 'Montserrat'; font-weight: 800; color: var(--hba-blue); font-size: 1rem; margin-bottom: 4px;">
+                ${d.pac.toUpperCase()}
+            </div>
+            <div style="font-weight: 700; color: #4a5568; font-size: 0.85rem; text-transform: uppercase;">
+                ${d.tipo}
+            </div>
+            <small style="color: #94a3b8; font-weight: 600;">
+                EMITIDO EM: ${d.data} | POR: ${d.medico}
+            </small>
+        </div>
+        <button class="btn-main" style="padding: 10px 20px; border-radius: 12px;" onclick="App.generatePDF('${btoa(JSON.stringify(d))}')">
+            <i class="fas fa-file-pdf"></i> PDF
+        </button>
+    </div>
+`).join('');
+        });
+    },
+
+    syncDocsAdmin() {
+        database.ref('docs').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            document.getElementById('med-doc-list').innerHTML = data.map(d => `
+                <div class="list-item">
+                    <b>${d.pac}</b> - ${d.tipo}<br>
+                    <div style="margin-top:10px">
+                        <button class="btn-main" style="padding:5px 15px; font-size:0.7rem; background:#3498db" onclick="App.editDoc('${d.id}')">EDITAR</button>
+                        <button class="btn-main" style="padding:5px 15px; font-size:0.7rem; background:#e74c3c" onclick="App.deleteItem('docs','${d.id}')">EXCLUIR</button>
+                    </div>
+                </div>
+            `).join('');
+        });
+    },
+
+    editDoc(id) {
+        database.ref('docs/'+id).once('value').then(s => {
+            const d = s.val();
+            Swal.fire({
+                title: 'Editar Documento',
+                input: 'textarea',
+                inputValue: d.text,
+                showCancelButton: true
+            }).then(r => {
+                if(r.isConfirmed) database.ref('docs/'+id).update({text: r.value});
+            });
+        });
+    },
+
+    // MOTOR DE PDF PROFISSIONAL
+    generatePDF(encodedData) {
+        const d = JSON.parse(atob(encodedData));
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        // Cabeçalho
+        doc.setFillColor(0, 74, 135);
+        doc.rect(0, 0, 210, 40, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(22);
+        doc.text("HBA | CENTRO DE CLÍNICAS", 105, 20, {align: 'center'});
+        doc.setFontSize(10);
+        doc.text("Inteligência e Gestão em Saúde Digital", 105, 30, {align: 'center'});
+
+        // Corpo
+        doc.setTextColor(40, 40, 40);
+        doc.setFontSize(16);
+        doc.setFont("helvetica", "bold");
+        doc.text(d.tipo.toUpperCase(), 105, 60, {align: 'center'});
+
+        doc.setFontSize(12);
+        doc.text(`NOME DO PACIENTE: ${d.pac}`, 20, 80);
+        doc.text(`DATA DE EMISSÃO: ${d.data}`, 20, 90);
+        
+        doc.line(20, 95, 190, 95);
+
+        doc.setFont("helvetica", "normal");
+        doc.text("CONTEÚDO:", 20, 110);
+        const splitText = doc.splitTextToSize(d.text, 170);
+        doc.text(splitText, 20, 120);
+
+        // Rodapé Assinatura
+        doc.line(60, 250, 150, 250);
+        doc.setFontSize(10);
+        doc.text(`Dr(a). ${d.medico}`, 105, 255, {align: 'center'});
+        doc.text("Assinatura Digital - HBA Cloud", 105, 260, {align: 'center'});
+
+        doc.save(`${d.tipo}_${d.pac}.pdf`);
+    },
+
+    // --- FEEDBACKS ---
+    saveFeedback() {
+        const id = Date.now();
+        const f = {
+            id, nome: document.getElementById('f-nome').value,
+            text: document.getElementById('f-text').value,
+            data: new Date().toLocaleDateString()
+        };
+        database.ref('feedbacks/'+id).set(f).then(() => {
+            Swal.fire('Obrigado!','Seu feedback foi enviado aos diretores.','success');
+            this.nav('home');
+        });
+    },
+
+    syncFeedbacksAdmin() {
+        database.ref('feedbacks').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            document.getElementById('admin-feed-list').innerHTML = data.map(f => `
+                <div class="list-item">
+                    <b>${f.nome}</b> - <small>${f.data}</small><br>
+                    <p>"${f.text}"</p>
+                </div>
+            `).join('');
+        });
+    },
+
+    // --- CORPO CLÍNICO ---
+    syncEquipePublico() {
+        database.ref('clinic').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            document.getElementById('clinic-list-public').innerHTML = data.map(m => `
+                <div class="tile">
+                    <i class="fas fa-user-md"></i>
+                    <b>${m.nome}</b><br>
+                    <span style="color:var(--hba-light-blue)">${m.prof}</span>
+                </div>
+            `).join('');
+        });
+    },
+
+    syncEquipeAdmin() {
+        database.ref('clinic').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            document.getElementById('clinic-edit-list').innerHTML = data.map(m => `
+                <div class="list-item">
+                    <b>${m.nome}</b> - ${m.prof}
+                    <button class="btn-main" style="padding:5px; background:red; margin-left:10px;" onclick="App.deleteItem('clinic','${m.id}')">X</button>
+                </div>
+            `).join('');
+        });
+    },
+
+    newDocModal() {
+        Swal.fire({
+            title: 'Novo Médico',
+            html: `
+                <input id="sw-n" class="swal2-input" placeholder="Nome do Médico">
+                <input id="sw-e" class="swal2-input" placeholder="Especialidade">
+            `,
+            confirmButtonText: 'Cadastrar'
+        }).then(r => {
+            if(r.isConfirmed) {
+                const id = Date.now();
+                database.ref('clinic/'+id).set({
+                    id, 
+                    nome: document.getElementById('sw-n').value, 
+                    prof: document.getElementById('sw-e').value
+                });
+            }
+        });
+    },
+
+    // --- UTILITÁRIOS ---
+    syncPacientesSelect(id = 'doc-pac-select') {
+        database.ref('pacientes').once('value').then(s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            const opts = data.map(p => `<option value="${p.nome}">${p.nome}</option>`).join('');
+            const targets = ['doc-pac-select', 'pront-pac-select', 'hist-filtro'];
+            targets.forEach(t => {
+                const el = document.getElementById(t);
+                if(el) el.innerHTML = opts;
+            });
+        });
+    },
+
+    deleteItem(path, id) {
+        Swal.fire({
+            title: 'Confirmar exclusão?',
+            text: "Esta ação não pode ser desfeita!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33'
+        }).then(r => {
+            if(r.isConfirmed) database.ref(path+'/'+id).remove();
+        });
+    },
+
+    savePaciente() {
+        const id = Date.now();
+        database.ref('pacientes/'+id).set({
+            id, 
+            nome: document.getElementById('p-nome').value.toUpperCase(),
+            nasc: document.getElementById('p-nasc').value
+        }).then(() => Swal.fire('HBA','Paciente Cadastrado','success'));
+    },
+
+    syncPacientes() {
+        database.ref('pacientes').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            document.getElementById('paciente-list').innerHTML = data.map(p => `
+                <div class="list-item"><b>${p.nome}</b> - Nasc: ${p.nasc}</div>
+            `).join('');
+        });
+    },
+
+    saveProntuario() {
+        const id = Date.now();
+        const p = {
+            id,
+            paciente: document.getElementById('pront-pac-select').value,
+            hipotese: document.getElementById('pront-hipotese').value,
+            data: document.getElementById('pront-data').value,
+            sintomas: document.getElementById('pront-sintomas').value,
+            medico: this.user.nome
+        };
+        database.ref('prontuarios/'+id).set(p).then(() => {
+            Swal.fire('HBA','Prontuário Registrado!','success');
+            this.nav('home');
+        });
+    },
+
+    filterHistory() {
+        const filter = document.getElementById('hist-filtro').value;
+        database.ref('prontuarios').on('value', s => {
+            const data = s.val() ? Object.values(s.val()) : [];
+            const filtered = data.filter(x => x.paciente === filter);
+            document.getElementById('historico-container').innerHTML = filtered.map(x => `
+                <div class="list-item">
+                    <b>Data: ${x.data}</b> - Hipótese: ${x.hipotese}<br>
+                    <p>${x.sintomas}</p>
+                    <small>Responsável: ${x.medico}</small>
+                </div>
+            `).join('');
+        });
+    }
+};
+
+console.log("HBA OMNI-SYSTEM v3.0 ACTIVE");
+</script>
+</body>
+</html>
